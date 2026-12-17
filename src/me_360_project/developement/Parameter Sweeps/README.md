@@ -1,93 +1,151 @@
 # Parameter Sweeps
 
-Four parameter sweeps for the planar Stewart platform. All four use the shared solver in `../Functions/` (Alex's code) and do not change it.
+Four parameter sweeps for the planar Stewart platform, written in the same style as the ME 360 lectures and homework: plain functions, NumPy arrays, the Lecture 10 bisection method, and Matplotlib plots.
 
-> **AI-use note for the report:** These scripts and this README were written with Claude (Anthropic) on 2026-11-23. Declare that in the report the way the syllabus requires. The numbers below are measured results to *use*; the report text itself still has to be written by the group.
+> **AI-use note for the report:** This code was written with Claude (Anthropic) in November 2026. Declare that in the report the way the syllabus requires. The numbers below are measured results; the report text itself has to be written by the group.
+
+## Scope (descoped version, matches Report Draft 3)
+
+| Sweep | What changes | What stays fixed |
+|---|---|---|
+| 1 | strut length p2 | everything else at Sauer's four-pose values |
+| 2 | anchor 2 position x1 (along the x-axis) | anchor 3 at (0, 6), platform, struts (5, 5, 3) |
+| 3 | platform size: L1, L2, L3 all × s | γ = π/4, anchors, struts (5, 5, 3) |
+| 4 | all three struts move together (prescribed platform motion), plus switching between poses | Sauer's four-pose geometry |
+
+Dropped from the original plan: the 2-D anchor 3 map, the γ sweep, and the workspace / strut-limit plots.
 
 ## How to run
 
-From the repository root, with the project's Python environment (`uv sync` installs numpy, scipy, matplotlib):
+Open a terminal in this folder and run:
 
 ```bash
-cd "src/me_360_project/developement/Parameter Sweeps"
-uv run python sweep1_strut_length.py      # ~40 s
-uv run python sweep2_anchor_positions.py  # ~5 min
-uv run python sweep3_platform_shape.py    # ~30 s
-uv run python sweep4_actuation.py         # ~3 min
+python textbook_check.py      # Sauer's 2-, 4- and 6-pose examples + figures (1 s)
+python sweep1_p2.py           # ~10 s
+python sweep2_anchors.py      # ~10 s
+python sweep3_platform.py     # ~5 s
+python sweep4_actuation.py    # ~2 min
 ```
 
-(Plain `python` works too if numpy/scipy/matplotlib/pillow are installed.) Every script writes its CSVs and figures into `output/<sweep name>/` and prints a summary.
+You need numpy and matplotlib (`uv run python ...` also works from the repo). Each script prints its results and saves CSVs and figures into `output/`.
 
 ## Files
 
-| File | What it does |
+| File | What it is |
 |---|---|
-| `sweep_common.py` | Loads the solver, defines the baseline (Sauer's four-pose example), and has shared tools: pose counting, a double-root check, bisection on a sweep parameter to locate transitions, and plotting helpers. |
-| `sweep1_strut_length.py` | Sweep 1: vary strut length p2. |
-| `sweep2_anchor_positions.py` | Sweep 2: move the fixed anchors (x1, and anchor 3 at (x2, y2)). |
-| `sweep3_platform_shape.py` | Sweep 3: platform size and angle γ, plus the reachable workspace with strut travel limits. |
-| `sweep4_actuation.py` | Sweep 4: move all struts together, track the pose, switch assembly modes, and make the animations. |
+| `stewart.py` | `f(theta)` and `get_xy` (Sauer eq. 1.39 to 1.40), `strut_lengths` (inverse kinematics), `bisection` (Lecture 10), `find_poses` (finds every pose), plotting. |
+| `textbook_check.py` | Reproduces the 2-pose (Fig. 1.15), 4-pose and 6-pose examples and saves f(θ) and pose figures to `output/textbook/`. |
+| `sweep1_p2.py` | Sweep 1: strut length p2. |
+| `sweep2_anchors.py` | Sweep 2: anchor 2 position x1. |
+| `sweep3_platform.py` | Sweep 3: platform size s. |
+| `sweep4_actuation.py` | Sweep 4: prescribed motion with pose tracking, switching between poses, animations. |
 
-**Baseline** (Sauer, Reality Check 1, step 4): anchors (0,0), (5,0), (0,6); L1 = 3, L2 = 3√2, L3 = 3, γ = π/4; struts (p1, p2, p3) = (5, 5, 3), which gives 4 poses. "Sauer baseline (0, 6)" in the plots means anchor 3 at its textbook position x2 = 0, y2 = 6.
+**How `find_poses` works:**
+1. Evaluate f(θ) at 20,001 points on [−π, π] (spacing 3.1×10⁻⁴ rad).
+2. Keep every interval where f changes sign.
+3. Refine each one with bisection until the half-interval is ≤ 10⁻¹². That takes 28 iterations per root.
+4. Compute x = N1/D and y = N2/D. Poses with |D| < 10⁻¹⁰ (a singular configuration) are skipped.
 
-## Results (measured)
+**Finding transitions:** each sweep uses bisection on the *parameter* (p2, x1 or s): keep the half of the interval where the pose count changes, until the interval is narrower than 10⁻⁶.
 
-### Sweep 1: strut length p2 (p1 = 5, p3 = 3)
+**Baseline** (Sauer, Reality Check 1, step 4): anchors (0,0), (5,0), (0,6); L1 = L3 = 3, L2 = 3√2, γ = π/4; struts (5, 5, 3), which gives 4 poses.
 
-| p2 interval | poses |
+## Results
+
+### Textbook check
+
+| Example | Poses expected | Found | Largest strut-length error |
+|---|---|---|---|
+| 2-pose (Fig. 1.15) | 2 (θ = ±π/4) | 2: θ = −0.7854 at (1, 2), θ = 0.7854 at (2, 1) | 5.2×10⁻¹³ |
+| 4-pose (5, 5, 3) | 4 | 4 | 3.2×10⁻¹² |
+| 6-pose (5, 7, 3) | 6 | 6 | 8.1×10⁻¹² |
+
+### Sweep 1: p2 from 0.5 to 12, step 0.01 (p1 = 5, p3 = 3)
+
+| p2 range | poses |
 |---|---|
-| p2 < 3.7105 | 0 |
+| below 3.7105 | 0 |
 | 3.7105 – 4.8637 | 2 |
 | 4.8637 – 6.9673 | 4 |
 | 6.9673 – 7.0223 | 6 |
 | 7.0223 – 7.8491 | 4 |
 | 7.8491 – 9.2624 | 2 |
-| p2 > 9.2624 | 0 |
+| above 9.2624 | 0 |
 
-- Transitions are located by bisection on p2 to 1e-6 (`transitions.csv`). Each one is a double root: just past it, the smallest non-crossing minimum of |f| is ~1e-7 of max|f|, compared with ~1e-3 at a distance of 0.05.
-- Pose counts are the same with 2001 and 10001 θ grid points across the sweep.
-- **Grid limitation found:** near p2 = 7.849 the two merging roots are only ~0.002 rad apart, less than the default grid spacing (0.0031 rad), so the coarse scan loses them early (transition 7.84905 instead of 7.84909). Transitions are therefore refined with a 20001-point grid.
+### Sweep 2: x1 from 0.25 to 10, step 0.01
 
-### Sweep 2: anchor positions (platform and struts fixed)
+| x1 range | poses |
+|---|---|
+| below 1.0040 | 2 |
+| 1.0040 – 2.9713 | 4 |
+| 2.9713 – 3.0265 | 6 (narrow window) |
+| 3.0265 – 5.1863 | 4 |
+| 5.1863 – 8.6920 | 2 |
+| above 8.6920 | 0 |
 
-- **x1 (anchor 2 along the x-axis), struts (5,5,3):** 2 poses for x1 < 1.004, 4 poses for 1.004 – 5.186, 2 poses for 5.186 – 8.692, 0 poses beyond 8.692. The textbook x1 = 5 sits just 0.19 below a 4→2 transition.
-- **Anchor 3 map, struts (5,5,3):** 0, 2 or 4 poses; never 6 anywhere on the grid (x2 from −4 to 6, y2 from 1 to 10, step 0.2).
-- **Anchor 3 map, struts (5,7,3)** (Sauer's six-pose case): a large six-pose region (x2 from −3.8 to 1.2, y2 from 1.0 to 6.0). The textbook anchor (0, 6) is on the **edge** of that region.
-- **Odd counts (3 or 5) at 5 grid points** are real double roots, not bugs. They are a flat singular pose at θ = 0: vertex 1 at (−5, 0), with strut 1, strut 2 and side L3 all on the x-axis (5 + 5 − 3 = 7 = p2). That pose exists whenever anchor 3 is 3 units from vertex 3 = (−2, 3), i.e. on the dashed circle in the map, and all 5 odd points lie on it.
-- Cells on region boundaries are rechecked with a 20001-point θ grid. 3 of 447 cells changed for (5,7,3), which shows the default grid can miss close root pairs.
-- All recovered poses reproduce the strut lengths to < 3e-13.
+- Sauer's x1 = 5 is 0.19 below the 4 → 2 transition.
+- **Solver artifact:** within ±0.00014 of x1 = 3 the solver reports 4 poses instead of 6. Two roots there are about 0.0001 rad apart, which is less than the grid spacing (0.0003 rad), so the scan misses the pair. A 100× finer grid finds all 6. Exactly at x1 = 3, D = 0 at θ = 0, a singular configuration. This is a real example of the "two roots in one grid cell" limitation.
 
-### Sweep 3: platform size and shape (anchors and struts fixed)
+### Sweep 3: scale s from 0.2 to 2.0, step 0.005 (γ = π/4)
 
-- **Uniform scale s** (γ fixed): 2 poses for s < 0.660, 4 for 0.660 – 1.550, **6 for 1.550 – 1.835**, 4 above 1.835 (up to s = 2).
-- **γ** (L2 = 3√2, L3 = 3, L1 from the law of cosines): 2 poses for γ < 34.5°, 4 for 34.5° – 134.5°, 2 above.
-- **Workspace** with strut limits 2 ≤ p ≤ 8 (assumed actuator stroke). Area of the positions vertex 1 can reach:
-
-| scale | any θ | every θ | θ = 0 |
-|---|---|---|---|
-| 0.25 | 69.6 | 22.9 | 50.7 |
-| 0.5 | 96.0 | 6.4 | 57.8 |
-| 1.0 | 149.1 | 0 | 76.1 |
-| 1.5 | 185.1 | 0 | 91.9 |
-| 1.75 | 188.2 | 0 | 91.5 |
-| 2.0 | 179.7 | 0 | 78.3 |
-
-  The upper bound is the annulus 2 ≤ r ≤ 8 around anchor 1 (area 188.5), so at scale 1.75 nearly every allowed position is reachable at *some* angle. Above a scale of about 0.75, no position can reach every orientation. White areas in `workspace_orientation_count.png` can never be reached by moving the struts alone.
+| s range | poses |
+|---|---|
+| below 0.3001 | 2 |
+| 0.3001 – 0.3131 | 4 (narrow window, confirmed with a 20× finer grid) |
+| 0.3131 – 0.6596 | 2 |
+| 0.6596 – 1.5496 | 4 |
+| 1.5496 – 1.8353 | 6 |
+| 1.8353 – 2.0 | 4 |
 
 ### Sweep 4: simultaneous actuation
 
-- **Part A, prescribed motion** (translation plus ±0.35 rad rotation over 10 s, 201 steps): the strut histories come from inverse kinematics, then the forward solver recovers the motion.
-  - *Naive* tracking (pick the pose nearest the previous one) **switches assembly mode at t = 6.95**, where two modes pass within 0.005 rad of each other. Max error 0.87.
-  - *Predictor* tracking (extrapolate from the last two poses) follows the motion with max pose error 2.6e-12 and max strut error 2.4e-12.
-- **Part B, assembly-mode switching:** start in each textbook pose, lengthen p2 until the pose merges with another (a singularity), then reverse and continue on the partner branch:
-  - Mode 1 ↔ mode 2: passes singular points at p2 = 7.022, 6.968, 7.849, then returns to p2 = 5.
-  - Mode 3 ↔ mode 4: passes the singular point at p2 = 9.262.
-  - In every case the struts return to exactly (5, 5, 3) but the platform is in a **different** pose (strut error < 1e-14). So strut motion can move the platform from one solution to another, but only by passing through a singular configuration.
-- Animations: `A_motion.gif`, `B_mode_switch.gif`.
+**Part A, prescribed motion.** Start at four-pose solution 2, (x₀, y₀, θ₀) = (−0.9147, 4.9156, −0.3310). One cycle, T = 10 s (ω = 2π/10 = 0.628 rad/s), 721 steps (0.5° of phase each):
+- x = x₀ + 0.8 sin ωt
+- y = y₀ + 0.5(1 − cos ωt)
+- θ = θ₀ + (π/9) sin ωt
 
-## Known limitations (for the Discussion section)
+Strut lengths come from inverse kinematics, then only those lengths are given to the forward solver.
 
-1. The solver finds roots by sign changes on a θ grid, so a double root (tangent) or two roots closer than the grid spacing can be missed. This was handled with finer grids near transitions and a separate check for minima of |f|, but the maps use a 0.2 step in anchor position, so very thin regions could still be missed.
-2. Poses where D ≈ 0 are skipped by the solver (x, y can't be recovered from N/D).
-3. The workspace strut limits [2, 8] are an assumption, not from a real actuator.
-4. Nearest-pose tracking can jump between assembly modes near singularities; the predictor fixes it for the tested motion, and a smaller step size would also help.
+| Tracking rule | Result |
+|---|---|
+| Predictor, θ_pred = 2θ_(k−1) − θ_(k−2) (closest pose to the prediction) | follows the motion; largest θ error 5.8×10⁻¹³ rad, largest pose error 7.3×10⁻¹² |
+| Naive, closest pose to the previous step | jumps to a different pose at t = 6.94 s (largest error 0.87) |
+
+There are 4 poses at every step, so there's no singularity on this path. The naive rule fails because two poses pass very close to each other.
+
+**Part B, switching poses** (p2 changed in steps of 0.002; turn around when the tracked pose merges with another):
+
+| Start pose | Singular points passed (p2) | Ends in pose (struts back at 5, 5, 3) |
+|---|---|---|
+| 1 | 7.022, 6.968, 7.848 | 2 |
+| 2 | 7.848, 6.968, 7.022 | 1 |
+| 3 | 9.262 | 4 |
+| 4 | 9.262 | 3 |
+
+The singular points are the Sweep 1 transitions. Strut motion can move the platform to a different pose, but only by going through a singular configuration.
+
+## Figures
+
+| Report figure | File |
+|---|---|
+| Two-pose f(θ) with roots | `output/textbook/two_pose_f_theta.png` |
+| Two-pose solver poses | `output/textbook/two_pose_poses.png` |
+| (also 4- and 6-pose) | `output/textbook/four_pose_*.png`, `six_pose_*.png` |
+| Poses vs p2 | `output/sweep1/pose_count_vs_p2.png` |
+| Poses vs x1 | `output/sweep2/pose_count_vs_x1.png` |
+| f(θ) for x1 = 2, 3.01, 5, 7 | `output/sweep2/f_theta_examples.png` |
+| Poses vs s | `output/sweep3/pose_count_vs_scale.png` |
+| f(θ) for s = 0.5, 1, 1.6 | `output/sweep3/f_theta_examples.png` |
+| Corner trajectories | `output/sweep4/A_corner_paths.png` |
+| θ tracking (naive vs predictor) | `output/sweep4/A_theta_tracking.png` |
+| Strut lengths vs time | `output/sweep4/A_strut_lengths.png` |
+| Pose switching paths | `output/sweep4/B_branches.png` |
+| Animations | `output/sweep4/A_motion.gif`, `B_mode_switch.gif` |
+
+## Limitations (for the Discussion section)
+
+1. A double root (f touches zero without crossing) has no sign change and is not detected.
+2. Two roots closer than the grid spacing can be missed. This actually happened near x1 = 3 (Sweep 2).
+3. The parameter step can skip narrow windows. The windows near x1 = 3 and s = 0.3 only appear with steps of 0.01 and 0.005.
+4. Poses with D ≈ 0 are skipped.
+5. Nearest-pose tracking can jump to a different pose. The predictor fixes this for the test motion.
