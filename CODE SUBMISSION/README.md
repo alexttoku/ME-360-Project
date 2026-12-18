@@ -1,14 +1,3 @@
-# Planar Stewart Platform Parameter Sweeps
-
-From this folder, run the following commands in a Python environment.
-
-```sh
-python -m pip install numpy matplotlib
-python run_all.py
-```
-
-The runner prints `All checks passed` on success and saves tables, plots, and two animations in `output/`.
-To run Sweep 4 separately, run Sweep 1 first to create `output/sweep1/transitions.csv`.
 
 Tested with Python 3.14.7, NumPy 2.5.5, and Matplotlib 3.11.2.
 
