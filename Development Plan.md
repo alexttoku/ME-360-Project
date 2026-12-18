@@ -63,7 +63,7 @@ Each verification CSV records the worst error and its inputs. Counts include rep
 
 ## 4. Reproduce the results
 
-From the repository root, run the following command. This replaces generated results under the scripts’ output directory. The [beginner’s guide](src/me_360_project/developement/Parameter%20Sweeps/README.md) includes the individual commands and a single-pose calculation.
+Run the following command from the repository root to refresh the [results](src/me_360_project/developement/Parameter%20Sweeps/output/) used by the report. The [script guide](CODE%20SUBMISSION/README.md) describes each Python file and how to run the submission independently.
 
 ```powershell
 uv run --locked python run_all.py

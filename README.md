@@ -2,6 +2,10 @@
 
 Given three strut lengths, which positions and orientations can the platform take? Four experiments explore strut length, anchor position, platform size and motion.
 
+## Code submission
+
+[CODE SUBMISSION](CODE%20SUBMISSION/) contains the eight Python files and [setup instructions](CODE%20SUBMISSION/README.md). The folder runs independently with Python, NumPy and Matplotlib. The [final report](REPORT/ME360_Final_Report_IEEE.pdf) is separate.
+
 ## Run the project
 
 From the repository root, with [uv](https://docs.astral.sh/uv/) installed, run
@@ -16,7 +20,7 @@ The only direct Python dependencies are NumPy and Matplotlib. Matplotlib install
 
 ## Where to start
 
-- [Beginner’s guide](src/me_360_project/developement/Parameter%20Sweeps/README.md) explains the solver, the files and how to run one experiment.
+- [Script guide](CODE%20SUBMISSION/README.md) describes each Python file and how to run the experiments without uv.
 - [Verified results and figures](REPORT/Verified_Results.md) contains the numerical evidence for the group to use in the report.
 - [Development plan](Development%20Plan.md) tracks completed checks and the group’s remaining writing tasks.
 - [Editable report draft](REPORT/ME360_Final_Report_Draft.md) preserves the draft text and its original figures.

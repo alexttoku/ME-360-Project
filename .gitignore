@@ -219,3 +219,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Standalone experiments generate their own copies of the report results.
+/CODE SUBMISSION/output/

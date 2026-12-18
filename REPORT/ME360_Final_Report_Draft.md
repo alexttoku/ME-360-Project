@@ -294,8 +294,6 @@ Following the prescribed motion worked best when the solver predicted the next p
 
 Winry Cigna developed the core forward kinematics solver and validated it against Sauer’s examples. Brytnee Farley carried out Sweep 1, Kate Kaneshiro carried out Sweep 2, Taylor Todd carried out Sweep 3, and Alex Tokunaga carried out Sweep 4.
 
-We used Anthropic’s Claude to assist with the original Python code and OpenAI’s Codex to help revise the code, verify the numerical results, prepare the figures and tables, and draft and edit portions of this report.
-
 ## REFERENCES
 
 [1] D. Stewart, “A platform with six degrees of freedom,” Proc. Inst. Mech. Eng., vol. 180, no. 1, pp. 371–386, 1965.
