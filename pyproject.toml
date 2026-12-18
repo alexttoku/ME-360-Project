@@ -1,7 +1,7 @@
 [project]
 name = "me-360-project"
 version = "0.1.0"
-description = "Add your description here"
+description = "Planar Stewart platform solver and four ME 360 experiments"
 readme = "README.md"
 authors = [
     { name = "alexttoku", email = "tokunaga.alex@gmail.com" }
@@ -10,16 +10,7 @@ requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
-    "pytest>=9.2.0",
-    "scipy>=1.18.1",
 ]
-
-[project.scripts]
-me-360-project = "me_360_project:main"
-
-[build-system]
-requires = ["uv_build>=0.12.5,<0.13.0"]
-build-backend = "uv_build"
 
 [tool.uv]
 package = false

@@ -2,11 +2,15 @@
 # Make the whole triangle bigger or smaller by multiplying L1, L2, L3 by a
 # scale factor s. The angle gamma stays at pi/4, and the anchors and struts
 # stay at Sauer's four-pose values. Count the poses for each s, then use
-# bisection on s to find exactly where the number of poses changes.
+# bisection on s to find where the number of poses changes.
 
 import os
+
 import numpy as np
 import matplotlib.pyplot as plt
+
+from grid_check import compare_grids
+from stewart import new_checks, save_checks
 from stewart import base_geometry, f, find_poses, plot_all_poses
 
 os.makedirs("output/sweep3", exist_ok=True)
@@ -20,12 +24,15 @@ def scaled_geometry(s):
     return geo
 
 
+checks = new_checks()
+
+
 def count(s):
-    return len(find_poses(p, scaled_geometry(s)))
+    return len(find_poses(p, scaled_geometry(s), checks=checks))
 
 
 # 1) count poses for s from 0.2 to 2.0
-s_values = np.arange(0.2, 2.0001, 0.005)
+s_values = np.round(np.arange(0.2, 2.0001, 0.005), 3)
 counts = np.array([count(s) for s in s_values])
 np.savetxt("output/sweep3/pose_count_vs_scale.csv", np.column_stack([s_values, counts]),
            delimiter=",", header="scale,pose_count", comments="", fmt=["%.3f", "%d"])
@@ -48,6 +55,14 @@ for t in transitions:
     print(f"  s = {t[0]:.6f}: {t[1]} -> {t[2]} poses")
 np.savetxt("output/sweep3/transitions.csv", np.array(transitions), delimiter=",",
            header="scale,poses_before,poses_after", comments="", fmt=["%.6f", "%d", "%d"])
+
+save_checks("output/sweep3/verification.csv", checks)
+
+# Check both edges of the small four-pose window.
+cases = []
+for scale, expected in [(0.300, 2), (0.301, 4), (0.305, 4), (0.313, 4), (0.314, 2)]:
+    cases.append((scale, p, scaled_geometry(scale), expected))
+compare_grids("output/sweep3/grid_check.csv", "scale", cases)
 
 # 3) plots
 fig = plt.figure(figsize=(7, 4))

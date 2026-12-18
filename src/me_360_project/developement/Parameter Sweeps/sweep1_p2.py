@@ -1,10 +1,14 @@
 # Sweep 1: change strut length p2
 # Keep Sauer's geometry and p1 = 5, p3 = 3. Count the poses for each p2,
-# then use bisection on p2 to find exactly where the number of poses changes.
+# then use bisection on p2 to find where the number of poses changes.
 
 import os
+
 import numpy as np
 import matplotlib.pyplot as plt
+
+from grid_check import compare_grids
+from stewart import new_checks, save_checks
 from stewart import base_geometry, f, find_poses, plot_all_poses
 
 os.makedirs("output/sweep1", exist_ok=True)
@@ -12,12 +16,15 @@ geo = base_geometry()
 p1, p3 = 5, 3
 
 
+checks = new_checks()
+
+
 def count(p2):
-    return len(find_poses([p1, p2, p3], geo))
+    return len(find_poses([p1, p2, p3], geo, checks=checks))
 
 
 # 1) count poses for p2 from 0.5 to 12
-p2_values = np.arange(0.5, 12.0001, 0.01)
+p2_values = np.round(np.arange(0.5, 12.0001, 0.01), 3)
 counts = np.array([count(p2) for p2 in p2_values])
 np.savetxt("output/sweep1/pose_count_vs_p2.csv", np.column_stack([p2_values, counts]),
            delimiter=",", header="p2,pose_count", comments="", fmt=["%.2f", "%d"])
@@ -41,6 +48,14 @@ for t in transitions:
     print(f"  p2 = {t[0]:.6f}: {t[1]} -> {t[2]} poses")
 np.savetxt("output/sweep1/transitions.csv", np.array(transitions), delimiter=",",
            header="p2,poses_before,poses_after", comments="", fmt=["%.6f", "%d", "%d"])
+
+save_checks("output/sweep1/verification.csv", checks)
+
+# Sample just outside and inside both edges of the six-pose interval.
+cases = []
+for p2, expected in [(6.967, 4), (6.968, 6), (7.0, 6), (7.022, 6), (7.023, 4)]:
+    cases.append((p2, [p1, p2, p3], geo, expected))
+compare_grids("output/sweep1/grid_check.csv", "p2", cases)
 
 # 3) plots
 fig = plt.figure(figsize=(7, 4))

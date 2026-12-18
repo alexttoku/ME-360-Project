@@ -2,9 +2,11 @@
 # validation figures for the report.
 
 import os
+import csv
+from stewart import new_checks, save_checks, strut_error, LENGTH_TOL
 import numpy as np
 import matplotlib.pyplot as plt
-from stewart import base_geometry, f, find_poses, strut_lengths, plot_all_poses
+from stewart import base_geometry, f, find_poses, plot_all_poses
 
 os.makedirs("output/textbook", exist_ok=True)
 
@@ -17,12 +19,23 @@ cases = [
 ]
 
 theta = np.linspace(-np.pi, np.pi, 2000)
+checks = new_checks()
+rows = []
 for name, geo, p, expected in cases:
-    poses = find_poses(p, geo)
-    worst = max(np.max(np.abs(strut_lengths(x, y, th, geo) - np.array(p))) for x, y, th in poses)
+    poses = find_poses(p, geo, checks=checks)
+    if len(poses) != expected:
+        raise AssertionError(f"{name}: expected {expected} poses, got {len(poses)}")
+    if name == "two_pose":
+        angles = [pose[2] for pose in poses]
+        if not np.allclose(angles, [-np.pi/4, np.pi/4], rtol=0, atol=1e-12):
+            raise AssertionError(f"Wrong textbook angles: {angles}")
+    worst = max(strut_error(q, p, geo) for q in poses)
+    if worst > LENGTH_TOL:
+        raise AssertionError(f"{name}: strut error {worst}")
     print(f"{name}: expected {expected} poses, found {len(poses)}, "
           f"largest strut-length error = {worst:.1e}")
     for k, (x, y, th) in enumerate(poses, start=1):
+        rows.append([name, k, x, y, th, strut_error([x, y, th], p, geo)])
         print(f"   pose {k}: theta = {th:8.4f}, x = {x:8.4f}, y = {y:8.4f}")
 
     # f(theta) with the roots marked
@@ -44,3 +57,10 @@ for name, geo, p, expected in cases:
                    f"{name.replace('_', '-')} example: {len(poses)} poses")
 
 print("Sauer's Figure 1.15 answer: theta = +/- pi/4 =", round(np.pi/4, 6))
+
+with open("output/textbook/poses.csv", "w", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["case", "pose", "x", "y", "theta_rad", "max_length_error"])
+    writer.writerows(rows)
+save_checks("output/textbook/verification.csv", checks)
+print("PASS: textbook counts, angles and lengths")

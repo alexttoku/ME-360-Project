@@ -1,0 +1,7 @@
+x1,angles,pose_count,max_length_error,skipped_D,refined,note
+2.9999,20001,4,3.319122754419368e-12,0,0,Close pair missed by default scan
+2.9999,400001,6,2.1955770534987096e-12,0,2,
+3.0,20001,4,6.470379787515412e-13,1,0,D near zero. See separate circle calculation.
+3.0,400001,4,2.716049607442983e-12,1,0,D near zero. See separate circle calculation.
+3.0001,20001,4,1.0680345496894006e-12,0,0,Close pair missed by default scan
+3.0001,400001,6,5.305533790078698e-12,0,2,

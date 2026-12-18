@@ -10,6 +10,7 @@
 # The geometry is stored in a dictionary called geo, for example
 #   geo = {'x1': 5, 'x2': 0, 'y2': 6, 'L1': 3, 'L2': 3*np.sqrt(2), 'L3': 3, 'gamma': np.pi/4}
 
+import csv
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -49,7 +50,6 @@ def get_xy(theta, p, geo):
 
 # ---------------------------------------------------------------------------
 # Inverse kinematics: strut lengths for a given pose (Sauer eq. 1.38)
-# Also works when x, y are numpy arrays (used for the workspace maps).
 # ---------------------------------------------------------------------------
 def corners(x, y, theta, geo):
     u = [x, x + geo['L3']*np.cos(theta), x + geo['L2']*np.cos(theta + geo['gamma'])]
@@ -69,48 +69,102 @@ def strut_lengths(x, y, theta, geo):
 # Bisection method (same as Lecture 10 / HW3)
 # ---------------------------------------------------------------------------
 def bisection(func, a, b, tol=1e-12):
-    if func(a)*func(b) > 0:
-        raise ValueError("Invalid interval for bisection method!")
-    while (b - a)/2 > tol:
-        c = (a + b)/2
-        if func(c) == 0:
+    fa = func(a)
+    fb = func(b)
+    if fa == 0:
+        return a
+    if fb == 0:
+        return b
+    if fa * fb > 0:
+        raise ValueError("Bisection needs a sign change.")
+    while (b - a) / 2 > tol:
+        c = (a + b) / 2
+        fc = func(c)
+        if fc == 0 or c == a or c == b:
             return c
-        elif func(a)*func(c) < 0:
+        if fa * fc < 0:
             b = c
         else:
             a = c
-    return (a + b)/2
+            fa = fc
+    return (a + b) / 2
 
 
-# ---------------------------------------------------------------------------
-# Find ALL poses for given strut lengths p = [p1, p2, p3]
-#   1. evaluate f on n points between -pi and pi
-#   2. every sign change brackets a root
-#   3. refine each root with bisection, then get x and y
-# Returns a list of poses [x, y, theta]. Poses where D = 0 are skipped.
-#
-# Note: a "double root" (f touches zero without crossing) has no sign change,
-# so it can be missed. Two roots closer together than the grid spacing can
-# also be missed, which is why we use a fine grid (n = 20001).
-# ---------------------------------------------------------------------------
-def find_poses(p, geo, n=20001):
+# Errors are absolute differences in the same length units as the inputs.
+LENGTH_TOL = 1e-8
+
+
+def strut_error(pose, p, geo):
+    x, y, theta = pose
+    lengths = strut_lengths(x, y, theta, geo)
+    return np.max(abs(lengths - p))
+
+
+def new_checks():
+    """Keep one short verification summary for each experiment."""
+    return dict(verified=0, skipped_D=0, refined=0, max_error=0.0,
+                p1=None, p2=None, p3=None, x1=None, L3=None, theta=None)
+
+
+def save_checks(filename, checks):
+    with open(filename, 'w', newline='') as file:
+        writer = csv.DictWriter(file, fieldnames=checks.keys())
+        writer.writeheader()
+        writer.writerow(checks)
+    print(filename, checks['verified'], "verified,", checks['skipped_D'],
+          "skipped, max length error =", format(checks['max_error'], '.3g'))
+
+
+def find_poses(p, geo, n=20001, checks=None):
+    """Find and verify poses. A sign scan can miss touching or very close roots."""
     theta = np.linspace(-np.pi, np.pi, n)
-    fvals = f(theta, p, geo)
+    # An odd grid includes zero. Set it exactly to avoid roundoff at the center.
+    if n % 2 == 1:
+        theta[n // 2] = 0.0
+    values = f(theta, p, geo)
+
+    # Compare neighboring samples. Exclude the last endpoint (+pi equals -pi).
+    left = values[:-1]
+    right = values[1:]
+    brackets = np.flatnonzero((left == 0) | (left * right < 0))
+
+    def equation(angle):
+        return f(angle, p, geo)
+
     poses = []
-    for i in range(n - 1):
-        if fvals[i] == 0:
-            root = theta[i]
-        elif fvals[i]*fvals[i+1] < 0:
-            root = bisection(lambda t: f(t, p, geo), theta[i], theta[i+1])
-        else:
-            continue
+    for i in brackets:
+        a, b = theta[i], theta[i + 1]
+        root = bisection(equation, a, b)
         N1, N2, D = f_terms(root, p, geo)
         if abs(D) < 1e-10:
-            # D = 0 is a singular configuration: x = N1/D, y = N2/D cannot be
-            # computed, so this pose is skipped.
-            print(f"  warning: D is almost 0 at theta = {root:.4f}, pose skipped")
+            # These two equations cannot determine x and y by division.
+            if checks is not None:
+                checks['skipped_D'] += 1
+            else:
+                print("Skipped near-zero D at angle", root)
             continue
-        poses.append([N1/D, N2/D, root])
+
+        pose = [N1 / D, N2 / D, root]
+        error = strut_error(pose, p, geo)
+        # Division by a small D can magnify even a tiny angular error.
+        if error > 1e-10:  # refine early, before the 1e-8 acceptance limit
+            if checks is not None:
+                checks['refined'] += 1
+            root = bisection(equation, a, b, tol=1e-16)
+            N1, N2, D = f_terms(root, p, geo)
+            if abs(D) < 1e-10:
+                raise ValueError(f"Cannot recover position at theta={root}, p={p}")
+            pose = [N1 / D, N2 / D, root]
+            error = strut_error(pose, p, geo)
+
+        if not np.isfinite(error) or error > LENGTH_TOL:
+            raise ValueError(f"Strut error {error} at theta={root}, p={p}, geometry={geo}")
+        poses.append(pose)
+        if checks is not None:
+            checks['verified'] += 1
+            if error > checks['max_error'] or checks['verified'] == 1:
+                checks.update(max_error=error, p1=p[0], p2=p[1], p3=p[2],
+                              x1=geo['x1'], L3=geo['L3'], theta=root)
     return poses
 
 
@@ -143,7 +197,7 @@ def plot_all_poses(poses, geo, p, filename, title):
         ax.set_visible(False)
     for k in range(n):
         x, y, th = poses[k]
-        error = np.max(np.abs(strut_lengths(x, y, th, geo) - np.array(p)))
+        error = strut_error(poses[k], p, geo)
         ax = axes.flat[k]
         ax.set_visible(True)
         plot_platform(x, y, th, geo, ax,

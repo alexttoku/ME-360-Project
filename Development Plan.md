@@ -1,208 +1,70 @@
-# ME 360 Development Plan: Planar Stewart Platform
+# ME 360 development plan for the planar Stewart platform
 
-## Project objective
+**Status on `final-report-code`** — All five scripts ran successfully. [Verified results and figures](REPORT/Verified_Results.md) provides tables, CSVs, plots and interpretation notes for the group. The [editable draft](REPORT/ME360_Final_Report_Draft.md) retains its original text and figures. The writing and submission checklist remains with the group.
 
-Develop and validate a Python solver for the forward kinematics of a planar Stewart platform, then use the solver to investigate how strut lengths, anchor geometry, platform shape, and simultaneous strut actuation affect the number and motion of possible platform poses.
+## 1. Scope and current results
 
-The completed project should include:
+The project studies how strut length, anchor position, and platform size affect the number of possible poses, then tests how to track a moving platform when several poses fit the same strut lengths.
 
-- A reusable forward-kinematics solver.
-- Inverse-kinematics verification for every computed pose.
-- Comparisons between bisection and Brent root-finding methods.
-- Four parameter sweeps, matching the project proposal.
-- Clear plots, platform diagrams, and an animation.
-- An IEEE-style final report and reproducible source code.
+Use [Parameter Sweeps](src/me_360_project/developement/Parameter%20Sweeps/) for the scripts and [its output directory](src/me_360_project/developement/Parameter%20Sweeps/output/) for results. All paths below are relative to that script directory.
 
-## 1. Shared solver development
+**Baseline geometry** — Sauer’s four-pose example uses anchors `(0, 0)`, `(5, 0)`, and `(0, 6)`, side lengths `L1 = L3 = 3` and `L2 = 3√2`, angle `γ = π/4`, and strut lengths `(5, 5, 3)`. Sweeps 1–3 change one parameter at a time.
 
-Implement the core functionality under `src/me_360_project/` using NumPy, SciPy, Matplotlib, and pytest.
+| Report section and owner | Implementation | Evidence available |
+| --- | --- | --- |
+| II and III.A · Winry | `stewart.py` scans 20,001 angles over `[−π, π]`, refines sign changes by bisection to a half-width of `1e−12` rad, and skips poses when `abs(D) < 1e−10`. | `textbook_check.py` reproduced 2, 4, and 6 poses. Maximum absolute strut errors were `5.2e−13`, `3.2e−12`, and `8.1e−12`, respectively. |
+| III.B · Brytnee | `sweep1_p2.py` varies `p2` from 0.5 to 12 by 0.01. | 1,151 samples. Six detected transitions near 3.711, 4.864, 6.967, 7.022, 7.849, and 9.262. |
+| III.C · Kate | `sweep2_anchors.py` varies `x1` from 0.25 to 10 by 0.01. Anchor 3 stays at `(0, 6)`. | 976 samples. A narrow six-pose region lies near `x1 = 2.9713–3.0265`. Counts near 3 need special handling. |
+| III.D · Taylor | `sweep3_platform.py` scales all three sides by `s` from 0.2 to 2.0 by 0.005, keeping `γ = π/4`. | 361 samples. Four poses appear near `s = 0.3001–0.3131` and six near `s = 1.5496–1.8353`. |
+| III.E · Alex, Sweep 4A | `sweep4_actuation.py` starts from pose 2, follows the ellipse and ±20° rotation in Eq. (9), and samples a 10 s cycle at 721 points (720 intervals). | Four poses at every sample. Maximum predictor angle error was `5.84e−13` rad. Nearest-previous-pose tracking switched branches at 6.94 s. |
+| III.E · Alex, Sweep 4B | The same script varies only `p2` in steps of 0.002, reverses near a suspected merger, and follows another branch back to `p2 = 5`. | Branch plot and animation exist. The recorded start/end pairs are 1 ↔ 2 and 3 ↔ 4. Reversals are numerical estimates. |
 
-### Geometry and inverse kinematics
+The current scope excludes a Brent comparison, a two-dimensional anchor map, a separate angle sweep, and workspace maps. Real strut limits and a 3D platform remain future work.
 
-Create functions that:
+## 2. Coding and verification complete
 
-1. Store the fixed anchor points `(0, 0)`, `(x1, 0)`, and `(x2, y2)`.
-2. Compute the three moving-platform vertices from `(x, y, theta)`, `L2`, `L3`, and `gamma`.
-3. Calculate the three strut lengths for a given platform pose.
-4. Validate triangle dimensions and use radians consistently.
+- [x] **Winry · Solver.** Every returned pose passes the three-length inverse check. The solver refines again if the maximum error exceeds 1e−10 and stops on nonfinite errors or errors above 1e−8 length units. The textbook script checks counts, angles and length errors.
+- [x] **Brytnee · Sweep 1.** Both angular grids gave counts of 4, 6, 6, 6 and 4 at the five test lengths around the six-pose interval.
+- [x] **Kate · Sweep 2.** The finer scan found six poses at 2.9999 and 3.0001. At exactly 3, the division formula missed two positions at zero angle. Both were recovered by circle intersection and verified separately. The plot and transitions identify the scan artifact.
+- [x] **Taylor · Sweep 3.** Both grids gave counts of 2, 4, 4, 4 and 2 across the narrow four-pose interval.
+- [x] **Alex · Sweep 4.** Saved all 721 tracking samples. Steps of 0.002 and 0.001 returned the same four start/end pairs. All 16 reversal estimates fell within one step of the corresponding Sweep 1 transition.
+- [x] **Reproducibility.** Ran the full project with NumPy and Matplotlib as the only direct dependencies. All 2,488 static sample counts and all original transition estimates matched the previous run. Inspected the report plots and sampled frames from both GIFs.
 
-### Forward kinematics
+### Verification summary
 
-Implement Sauer’s reduction to a scalar equation in `theta`:
+Each verification CSV records the worst error and its inputs. Counts include repeated solver calls during transition searches. Separate grid comparisons and the two circle solutions are in the [group notes](REPORT/Verified_Results.md).
 
-```text
-f(theta) = N1(theta)^2 + N2(theta)^2 - p1^2 D(theta)^2
-x = N1 / D
-y = N2 / D
+| Experiment | Verified poses across calls | Skipped divisions | Tighter bisections | Largest length error |
+| --- | ---: | ---: | ---: | ---: |
+| Textbook | 12 | 0 | 0 | 8.07e−12 |
+| Sweep 1 | 1,980 | 0 | 0 | 1.03e−11 |
+| Sweep 2 | 2,936 | 1 | 61 | 9.90e−11 |
+| Sweep 3 | 1,632 | 0 | 8 | 7.37e−11 |
+| Sweep 4A | 2,888 | 0 | 0 | 6.53e−12 |
+| Sweep 4B | 16,054 | 0 | 0 | 1.05e−11 |
+
+## 3. Group writing checklist
+
+- [ ] **Abstract and Sections I–II.** Remove the draft disclaimer. Describe anchor 2 motion and uniform scaling. Record the Python version used for the final run and name the two direct dependencies, NumPy and Matplotlib. Explain the angular grid, bisection tolerance, and skipped poses.
+- [ ] **Sections III.A–D.** Replace the Sweep 2 and 3 placeholders with the measured intervals, plots, and design implications. Distinguish numerical count changes from confirmed physical mode mergers.
+- [ ] **Section III.E.** Explain that Eq. (11) shows the angular component of a prediction in `(x, y, θ)`. The tracker compares position distance plus wrapped angular difference. Contrast the two tracking rules, then describe the separate `p2` switching experiment.
+- [ ] **Figures.** Update the following plots from the final run. Keep the source attribution for the platform diagram and textbook comparison in Figures 1 and 4.
+
+| Draft location | File under `output/` |
+| --- | --- |
+| Figures 2 and 3 | `textbook/two_pose_f_theta.png` and `textbook/two_pose_poses.png` |
+| Figure 5 | `sweep1/pose_count_vs_p2.png` |
+| Sweeps 2 and 3 | `sweep2/pose_count_vs_x1.png` and `sweep3/pose_count_vs_scale.png` |
+| Figure 6 and tracking comparison | `sweep4/A_corner_paths.png` and `sweep4/A_theta_tracking.png` |
+| Switching paths | `sweep4/B_branches.png` |
+
+- [ ] **Sections III.F–V.** Explain how multiple poses affect control and why the scan can miss tangent or closely spaced roots. Limit conclusions to the tested paths and remove claims that the solver finds every pose or that switching always requires a singularity.
+- [ ] **Submission.** Check figure numbering, citations, contributions, and the course AI-use declaration against the [final report guidance](Context/Final%20Report%20Guidance.md). Remove all drafting notes and review the final IEEE PDF.
+
+## 4. Reproduce the results
+
+From the repository root, run the following command. This replaces generated results under the scripts’ output directory. The [beginner’s guide](src/me_360_project/developement/Parameter%20Sweeps/README.md) includes the individual commands and a single-pose calculation.
+
+```powershell
+uv run --locked python run_all.py
 ```
-
-The solver must:
-
-- Search `theta` over `[-pi, pi]`.
-- Detect sign-changing root brackets.
-- Handle roots that lie directly on grid points.
-- Avoid counting `-pi` and `pi` as separate equivalent roots.
-- Refine roots with custom bisection and SciPy’s `brentq`.
-- Recover `(x, y)` from every valid root.
-- Detect or flag cases where `D` is too close to zero.
-- Return diagnostics such as residuals, iteration counts, and function evaluations.
-
-### Verification and plotting
-
-For every recovered pose, recompute all three strut lengths and compare them with the input lengths. Report the maximum absolute error.
-
-Create a reusable plotting function that draws:
-
-- Fixed anchors.
-- Platform vertices and sides.
-- Struts.
-- Equal-scale x/y axes.
-- Optional pose labels and titles.
-
-## 2. Solver acceptance tests
-
-Before running the parameter sweeps, reproduce the examples in `Context/Stewart Platform Problem.pdf`.
-
-### Figure 1.15 test
-
-- Anchors: `(0, 0)`, `(4, 0)`, `(0, 4)`.
-- Platform: `L2 = L3 = sqrt(2)`, `gamma = pi/2`.
-- Struts: `p1 = p2 = p3 = sqrt(5)`.
-- Expected orientations include `theta = -pi/4` and `theta = pi/4`.
-
-Reproduce both platform drawings and verify the strut lengths.
-
-### Four-pose test
-
-- Anchors: `(0, 0)`, `(5, 0)`, `(0, 6)`.
-- Platform: `L1 = L3 = 3`, `L2 = 3sqrt(2)`, `gamma = pi/4`.
-- Struts: `(p1, p2, p3) = (5, 5, 3)`.
-
-Recover four distinct poses and produce a table of `theta`, `x`, `y`, and maximum strut-length error.
-
-### Six-pose test
-
-Use the same geometry as the four-pose test, but set `p2 = 7`. Recover six distinct poses.
-
-### Root-method comparison
-
-For identical brackets and tolerances, compare bisection and Brent by recording:
-
-- Number of iterations.
-- Function evaluations.
-- Final angle error or residual.
-- Runtime, if practical.
-
-Repeat with a finer scan grid to verify that the root count is stable. Document the possibility that sign-change scanning can miss double roots.
-
-## 3. Parameter sweeps
-
-### Sweep 1: Strut length `p2` — Brytnee
-
-Hold the Sauer four-pose geometry fixed and vary `p2` continuously.
-
-Tasks:
-
-- Count the number of valid poses for each value.
-- Identify intervals with 0, 2, 4, and 6 poses.
-- Refine every transition between intervals.
-- Investigate boundaries for double roots or merging assembly modes.
-- Check near-zero extrema of `f(theta)` so roots that do not change sign are not missed.
-
-Deliverables:
-
-- Pose-count-versus-`p2` plot.
-- Table of transition values and pose-count intervals.
-- Representative platform diagrams for each pose-count regime.
-
-### Sweep 2: Anchor positions — Kate
-
-Vary `x1` and `(x2, y2)` while keeping platform geometry and strut lengths fixed.
-
-Tasks:
-
-- Compare how anchor geometry changes `f(theta)`.
-- Count the number of solutions for each configuration.
-- Plot representative platform poses.
-- Identify configurations that produce more or fewer assembly modes.
-
-Deliverables:
-
-- Anchor-parameter pose-count map.
-- Representative `f(theta)` plots.
-- Platform diagrams and an explanation of the geometric effects.
-
-### Sweep 3: Platform size and shape — Taylor
-
-Study platform scaling and shape independently.
-
-Tasks:
-
-- Uniformly scale the platform while holding `gamma` fixed.
-- Vary `gamma` while holding selected side lengths fixed.
-- Optionally vary valid side-length combinations while maintaining triangle inequalities.
-- Determine how these changes affect pose count and reachability.
-- Clearly define strut travel limits and the sampling range used for workspace plots.
-
-Deliverables:
-
-- Pose count versus scale and `gamma`.
-- Reachable/unreachable workspace plots.
-- Discussion of design changes versus actual degrees of freedom.
-
-### Sweep 4: Simultaneous strut actuation — Alex
-
-Prescribe a continuous platform motion, such as a translation at fixed orientation or a rotation at a selected angular velocity.
-
-Tasks:
-
-- Generate strut-length histories using inverse kinematics.
-- Recover poses using the forward solver at each time step.
-- Track the assembly mode continuously using the previous pose as the next-pose reference.
-- Track position and wrapped orientation together to avoid accidental mode switching.
-- Measure deviation from the prescribed motion.
-- Identify behavior near singular or assembly-mode-transition configurations.
-
-Deliverables:
-
-- Strut lengths versus time.
-- Trajectories of all three platform corners.
-- Pose-error plot.
-- Matplotlib animation.
-- Discussion of whether the actuation path can switch assembly modes continuously.
-
-## 4. Report development
-
-Write the final report in IEEE format with the following sections:
-
-1. **Introduction and Motivation** — Explain Stewart platforms, forward kinematics, multiple assembly modes, and engineering relevance.
-2. **Method** — Present the geometry, scalar root equation, bracketing procedure, bisection, Brent’s method, inverse verification, and numerical tolerances.
-3. **Results** — Report solver validation, convergence comparison, and all four parameter sweeps.
-4. **Discussion** — Evaluate accuracy, performance, robustness, missed double roots, grid resolution, singular configurations, and possible improvements.
-5. **Conclusion** — Summarize actual findings and describe future extensions to a spatial six-degree-of-freedom Stewart platform.
-6. **Acknowledgement** — Document each group member’s actual contribution.
-7. **References** — Include valid outside sources, including Sauer, Stewart, Merlet, Gosselin and Angeles, and the SciPy documentation where appropriate.
-
-Do not leave planned results in the final report. Replace all placeholders with measured values, figures, and conclusions. Follow the course AI-use and citation requirements.
-
-## 5. Schedule and milestones
-
-- **Initial implementation:** Build the geometry, inverse kinematics, forward solver, bisection method, Brent wrapper, and shared plotting function.
-- **Validation milestone:** Reproduce Figure 1.15, the four-pose case, and the six-pose case. Add automated tests and error tables.
-- **Draft milestone:** Complete the method section, insert preliminary validation figures, and document the experimental setup for all four sweeps.
-- **Experiment milestone:** Run all sweeps, save raw data and parameters, refine uncertain transition values, and generate final plots and animation.
-- **Interpretation milestone:** Compare numerical methods and connect the results to design, control, reachability, and singularity implications.
-- **Final submission milestone:** Regenerate all figures from documented commands, complete the IEEE report, clean and comment the code, and submit the report PDF, source code, and animation.
-
-## 6. Definition of done
-
-The project is complete when:
-
-- The solver reproduces the textbook examples with small inverse-kinematics errors.
-- Bisection and Brent results are quantitatively compared.
-- All four proposed parameter sweeps contain reproducible data and labeled figures.
-- Root-count transitions and double-root limitations are discussed.
-- The actuation experiment includes trajectories and an animation.
-- The report contains actual numerical findings rather than placeholders.
-- The source code is organized, tested, documented, and runnable from the repository.
-- The report and code satisfy the course formatting, citation, and AI-use requirements.

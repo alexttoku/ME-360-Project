@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from me-360-project!")
+"""ME 360 planar Stewart platform experiments."""

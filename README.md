@@ -1,18 +1,25 @@
-# ME 360 Final Project: Forward Kinematics of a Planar Stewart Platform
+# ME 360 · Forward kinematics of a planar Stewart platform
 
-Code for the ME 360 (Fall 2026) final report. Everything the report describes is in
-`src/me_360_project/developement/Parameter Sweeps/`:
+Given three strut lengths, which positions and orientations can the platform take? Four experiments explore strut length, anchor position, platform size and motion.
 
-- `stewart.py`: the solver (f(θ) from Sauer eq. 1.39 to 1.40, inverse kinematics, sign-change scan + bisection, plotting)
-- `textbook_check.py`: validation against Sauer's 2-, 4- and 6-pose examples
-- `sweep1_p2.py`: Sweep 1, strut length p2
-- `sweep2_anchors.py`: Sweep 2, anchor 2 position x1
-- `sweep3_platform.py`: Sweep 3, platform size
-- `sweep4_actuation.py`: Sweep 4, simultaneous strut actuation, pose tracking and animations
-- `output/`: every figure and CSV used in the report
+## Run the project
 
-That folder's `README.md` explains how to run each script and lists the results.
+From the repository root, with [uv](https://docs.astral.sh/uv/) installed, run
 
-`Context/` holds the project guideline, report guidance, proposal and Sauer's problem statement.
+```powershell
+uv run --locked python run_all.py
+```
 
-Dependencies are in `pyproject.toml` (managed with uv).
+This sets up the project environment, checks Sauer’s examples and runs the four sweeps in order. It replaces the generated CSVs, plots and two GIFs under [output](src/me_360_project/developement/Parameter%20Sweeps/output/). The animations take the longest. The command stops on a failed check.
+
+The only direct Python dependencies are NumPy and Matplotlib. Matplotlib installs Pillow for GIF output. Python’s built-in modules handle files, checks and running scripts.
+
+## Where to start
+
+- [Beginner’s guide](src/me_360_project/developement/Parameter%20Sweeps/README.md) explains the solver, the files and how to run one experiment.
+- [Verified results and figures](REPORT/Verified_Results.md) contains the numerical evidence for the group to use in the report.
+- [Development plan](Development%20Plan.md) tracks completed checks and the group’s remaining writing tasks.
+- [Editable report draft](REPORT/ME360_Final_Report_Draft.md) preserves the draft text and its original figures.
+- [Course guidance](Context/Final%20Report%20Guidance.md) covers report formatting, sources and AI use.
+
+The original project notes credit Claude with code assistance. OpenAI Codex assisted with verification, experiments, documentation and the report preparation materials. The group should describe actual use according to the syllabus.

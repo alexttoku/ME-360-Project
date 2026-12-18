@@ -1,8 +1,8 @@
-x1,poses_before,poses_after
-1.003992,2,4
-2.971250,4,6
-2.999863,6,4
-3.000136,4,6
-3.026516,6,4
-5.186345,4,2
-8.692018,2,0
+x1,poses_before,poses_after,interpretation
+1.003992,2,4,observed change
+2.97125,4,6,observed change
+2.999863,6,4,scan artifact near x1 = 3
+3.000136,4,6,scan artifact near x1 = 3
+3.026516,6,4,observed change
+5.186345,4,2,observed change
+8.692018,2,0,observed change
